@@ -39,7 +39,7 @@ For a quick single-GPU debug run: `NPROC_PER_NODE=1 SELFLOOP_REQUIRE_RTX6000=0 T
 
 **The goal is simple: get the lowest `val_bpb` (bits-per-byte on the held-out FineWeb-Edu shard).** Since the time budget is fixed, you don't need to worry about training time — it's always 15 minutes.
 
-`core_score` (downstream multiple-choice accuracy on HellaSwag / ARC-E / ARC-C / PIQA / SciQ / OpenBookQA) is also reported at the end of every run as a sanity-check. **It is informational and does NOT drive keep/discard.** Only `val_bpb` does.
+`core_score` (downstream multiple-choice accuracy on HellaSwag / ARC-E / ARC-C / SciQ / OpenBookQA) is also reported at the end of every run as a sanity-check. **It is informational and does NOT drive keep/discard.** Only `val_bpb` does.
 
 **VRAM** is a soft constraint. Some increase is acceptable for meaningful val_bpb gains, but it should not blow up dramatically (RTX 6000 Ada = 48 GB per GPU; reported `peak_vram_mb` is the per-rank peak, not summed).
 

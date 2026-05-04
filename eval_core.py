@@ -9,9 +9,11 @@ Tasks (~500 examples each by default):
   - HellaSwag         (4 endings)
   - ARC-Easy          (4 choices)
   - ARC-Challenge     (4 choices)
-  - PIQA              (2 solutions)
   - SciQ              (4 choices)
   - OpenBookQA        (4 choices)
+
+(PIQA was dropped — its HF mirror is script-only and current `datasets`
+disallows dataset scripts. Add it back if/when a parquet mirror appears.)
 
 Usage:
     python eval_core.py --model_path checkpoints/<run_id>.pt
@@ -57,14 +59,6 @@ def _arc_examples(config: str, n: int):
         gold = labels.index(ex["answerKey"]) if ex["answerKey"] in labels else 0
         yield prompt, cands, gold
 
-def _piqa_examples(n: int):
-    ds = load_dataset("ybisk/piqa", split="validation", trust_remote_code=True)
-    if n: ds = ds.select(range(min(n, len(ds))))
-    for ex in ds:
-        prompt = "Goal: " + ex["goal"] + "\nSolution:"
-        cands  = [" " + ex["sol1"], " " + ex["sol2"]]
-        yield prompt, cands, int(ex["label"])
-
 def _sciq_examples(n: int):
     ds = load_dataset("allenai/sciq", split="validation")
     if n: ds = ds.select(range(min(n, len(ds))))
@@ -93,7 +87,6 @@ TASKS = {
     "hellaswag":      lambda n: _hellaswag_examples(n),
     "arc_easy":       lambda n: _arc_examples("ARC-Easy",      n),
     "arc_challenge":  lambda n: _arc_examples("ARC-Challenge", n),
-    "piqa":           lambda n: _piqa_examples(n),
     "sciq":           lambda n: _sciq_examples(n),
     "openbookqa":     lambda n: _openbookqa_examples(n),
 }

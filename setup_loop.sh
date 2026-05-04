@@ -126,7 +126,6 @@ EVAL_DATASETS = [
     ("Rowan/hellaswag",         None,             "validation"),
     ("allenai/ai2_arc",         "ARC-Easy",       "validation"),
     ("allenai/ai2_arc",         "ARC-Challenge",  "validation"),
-    ("ybisk/piqa",              None,             "validation"),
     ("allenai/sciq",            None,             "validation"),
     ("allenai/openbookqa",      "main",           "validation"),
 ]

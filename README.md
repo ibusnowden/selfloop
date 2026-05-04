@@ -19,7 +19,7 @@ The model is ~14.5M params (vocab 32 000, d_model 384, n_head 6, num_loops 16, b
 
 The **primary metric is `val_bpb`** — bits-per-byte on a held-out FineWeb-Edu shard. The agent iterates to push it lower.
 
-`core_score` — average byte-length-normalised accuracy on HellaSwag / ARC-Easy / ARC-Challenge / PIQA / SciQ / OpenBookQA — is reported at the end of every run as an informational sanity-check (does **not** drive keep/discard).
+`core_score` — average byte-length-normalised accuracy on HellaSwag / ARC-Easy / ARC-Challenge / SciQ / OpenBookQA — is reported at the end of every run as an informational sanity-check (does **not** drive keep/discard).
 
 ---
 
