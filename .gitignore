@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.ipynb_checkpoints/
+
+# Generated / experiment-local
+data/
+checkpoints/
+logs/
+results.tsv
+run.log
+smoke.log
+*.bin
+*.npy
+progress.png
