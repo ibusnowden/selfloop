@@ -262,6 +262,7 @@ def train():
     if is_ddp:
         model = DDP(model, device_ids=[local_rank], gradient_as_bucket_view=True)
     inner_model = model.module if is_ddp else model
+    model = torch.compile(model)
 
     if is_main():
         print(f"  Model        : LoopedTransformer  d_model={D_MODEL} n_head={N_HEAD} num_loops={NUM_LOOPS}")
