@@ -65,8 +65,8 @@ GRAD_CLIP      = 1.0
 WEIGHT_DECAY   = 0.10
 
 # Batch (PER-RANK micro-batch under DDP)
-BATCH_SIZE       = 8              # per-GPU micro-batch
-GRAD_ACCUM_STEPS = 2              # global effective batch = BATCH_SIZE × GRAD_ACCUM_STEPS × world_size
+BATCH_SIZE       = 16             # per-GPU micro-batch
+GRAD_ACCUM_STEPS = 1              # global effective batch = BATCH_SIZE × GRAD_ACCUM_STEPS × world_size
 
 # Validation (in-loop, rank-0 only)
 VAL_EVERY        = 250            # steps
