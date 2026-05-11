@@ -64,8 +64,9 @@ TOTAL_STEPS    = 100_000          # loop ceiling — wall-clock budget stops the
 WARMUP_STEPS   = 500
 STABLE_STEPS   = 4_500            # hold LR_MAX flat through this step …
 DECAY_END_STEP = 5_500            # … then cosine-decay LR_MAX→LR_MIN by here
-LR_MAX         = 1.2e-3
-LR_MIN         = 1.2e-4           # cool-down floor (≈ LR_MAX / 10)
+LR_MAX         = 1.6e-3           # exp8: 1.33× exp7's 1.2e-3 — model is strongly LR-bound (exp5)
+                                  # and the WSD cool-down can absorb the extra late-stage noise.
+LR_MIN         = 1.6e-4           # cool-down floor (≈ LR_MAX / 10)
 GRAD_CLIP      = 1.0
 WEIGHT_DECAY   = 0.10
 
