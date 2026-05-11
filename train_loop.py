@@ -56,14 +56,16 @@ N_HEAD      = 6
 NUM_LOOPS   = 16
 BLOCK_SIZE  = 1024
 
-# Training schedule
-TOTAL_STEPS    = 100_000          # ceiling — wall-clock budget stops the run first
+# Training schedule — warmup → stable (flat LR_MAX) → cosine cool-down (WSD).
+# The 15-min budget fits ~5.4–5.5k steps. exp4 showed decaying over the WHOLE run
+# hurts (model wants high LR most of the time); exp7 keeps LR_MAX flat for the bulk
+# and only cools down over the final ~1k steps, which typically lands a lower loss.
+TOTAL_STEPS    = 100_000          # loop ceiling — wall-clock budget stops the run first
 WARMUP_STEPS   = 500
-LR_MAX         = 1.2e-3           # exp5: 2× the old 6e-4. Schedule is effectively flat at LR_MAX
-                                  # (cosine tied to TOTAL_STEPS=100k never decays in a 15-min run),
-                                  # and exp4 showed decaying down hurts → the short budget wants a
-                                  # higher sustained LR for this tiny model.
-LR_MIN         = 6e-5
+STABLE_STEPS   = 4_500            # hold LR_MAX flat through this step …
+DECAY_END_STEP = 5_500            # … then cosine-decay LR_MAX→LR_MIN by here
+LR_MAX         = 1.2e-3
+LR_MIN         = 1.2e-4           # cool-down floor (≈ LR_MAX / 10)
 GRAD_CLIP      = 1.0
 WEIGHT_DECAY   = 0.10
 
@@ -187,10 +189,12 @@ def validate_bpb(
 # 4.  LR schedule
 # ──────────────────────────────────────────────
 
-def lr_at(step: int, total: int, warmup: int, lr_min: float, lr_max: float) -> float:
+def lr_at(step: int, warmup: int, stable_end: int, decay_end: int, lr_min: float, lr_max: float) -> float:
     if step < warmup:
         return lr_max * step / max(warmup, 1)
-    pct = (step - warmup) / max(total - warmup, 1)
+    if step < stable_end:
+        return lr_max
+    pct = (step - stable_end) / max(decay_end - stable_end, 1)
     cos = 0.5 * (1.0 + math.cos(math.pi * min(pct, 1.0)))
     return lr_min + (lr_max - lr_min) * cos
 
@@ -299,7 +303,7 @@ def train():
                 print(f"\n  ⏰ time budget reached at step {step}")
             break
 
-        lr = lr_at(step, TOTAL_STEPS, WARMUP_STEPS, LR_MIN, LR_MAX)
+        lr = lr_at(step, WARMUP_STEPS, STABLE_STEPS, DECAY_END_STEP, LR_MIN, LR_MAX)
         set_lr(optimizer, lr)
 
         optimizer.zero_grad(set_to_none=True)
