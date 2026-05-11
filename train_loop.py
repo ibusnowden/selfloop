@@ -59,7 +59,10 @@ BLOCK_SIZE  = 1024
 # Training schedule
 TOTAL_STEPS    = 100_000          # ceiling — wall-clock budget stops the run first
 WARMUP_STEPS   = 500
-LR_MAX         = 6e-4
+LR_MAX         = 1.2e-3           # exp5: 2× the old 6e-4. Schedule is effectively flat at LR_MAX
+                                  # (cosine tied to TOTAL_STEPS=100k never decays in a 15-min run),
+                                  # and exp4 showed decaying down hurts → the short budget wants a
+                                  # higher sustained LR for this tiny model.
 LR_MIN         = 6e-5
 GRAD_CLIP      = 1.0
 WEIGHT_DECAY   = 0.10
