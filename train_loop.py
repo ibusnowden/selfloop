@@ -57,13 +57,13 @@ NUM_LOOPS   = 16
 BLOCK_SIZE  = 1024
 
 # Training schedule — warmup → stable (flat LR_MAX) → cosine cool-down (WSD).
-# The 15-min budget fits ~5.4–5.5k steps. exp4 showed decaying over the WHOLE run
-# hurts (model wants high LR most of the time); exp7 keeps LR_MAX flat for the bulk
-# and only cools down over the final ~1k steps, which typically lands a lower loss.
+# exp11 doubles BATCH_SIZE 16→32 so each step ~2× tokens; step count drops from
+# ~5670 to ~2900 → all schedule landmarks halved. With BATCH=32 the linear scaling
+# rule wants LR ~2× higher anyway, so the current 1.6e-3 is at-or-below optimal.
 TOTAL_STEPS    = 100_000          # loop ceiling — wall-clock budget stops the run first
-WARMUP_STEPS   = 500
-STABLE_STEPS   = 4_500            # hold LR_MAX flat through this step …
-DECAY_END_STEP = 5_500            # … then cosine-decay LR_MAX→LR_MIN by here
+WARMUP_STEPS   = 250              # exp11: 500→250 (halved with batch doubling)
+STABLE_STEPS   = 2_200            # hold LR_MAX flat through this step …
+DECAY_END_STEP = 2_700            # … then cosine-decay LR_MAX→LR_MIN by here
 LR_MAX         = 1.6e-3           # exp8: 1.33× exp7's 1.2e-3 — model is strongly LR-bound (exp5)
                                   # and the WSD cool-down can absorb the extra late-stage noise.
 LR_MIN         = 1.6e-5           # exp10: cool-down floor → ≈ LR_MAX/100 (was /10); decay-to-near-zero
@@ -72,11 +72,11 @@ GRAD_CLIP      = 1.0
 WEIGHT_DECAY   = 0.10
 
 # Batch (PER-RANK micro-batch under DDP)
-BATCH_SIZE       = 16             # per-GPU micro-batch
+BATCH_SIZE       = 32             # exp11: 16→32 per-GPU; eff. batch 256 seqs × 1024 tok = 262k tok/step
 GRAD_ACCUM_STEPS = 1              # global effective batch = BATCH_SIZE × GRAD_ACCUM_STEPS × world_size
 
 # Validation (in-loop, rank-0 only)
-VAL_EVERY        = 250            # steps
+VAL_EVERY        = 125            # exp11: 250→125 to keep ~20 val checkpoints across the shorter step count
 VAL_WINDOWS      = 64             # 64 × 1024 ≈ 65 k tokens per val
 VAL_BATCH_SIZE   = 16
 
