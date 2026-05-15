@@ -1,19 +1,23 @@
 """
 eval_core.py — Lightweight downstream-task evaluator (CORE-style)
 ==================================================================
-A trimmed, dependency-free port of nanochat / DCLM CORE: 6 multiple-choice
-tasks scored with byte-length-normalised log-likelihood. The CORE score is
-the simple mean of per-task accuracies.
+A trimmed, dependency-free port of nanochat CORE: 6 multiple-choice tasks
+scored with byte-length-normalised log-likelihood. The CORE score is the
+simple mean of per-task accuracies.
 
 Tasks (~500 examples each by default):
-  - HellaSwag         (4 endings)
-  - ARC-Easy          (4 choices)
-  - ARC-Challenge     (4 choices)
-  - SciQ              (4 choices)
-  - OpenBookQA        (4 choices)
+  - HellaSwag         (4 endings)        via HF Rowan/hellaswag
+  - ARC-Easy          (4 choices)        via HF allenai/ai2_arc
+  - ARC-Challenge     (4 choices)        via HF allenai/ai2_arc
+  - PIQA              (2 choices)        via local data/piqa/ (no HF mirror)
+  - SciQ              (4 choices)        via HF allenai/sciq
+  - OpenBookQA        (4 choices)        via HF allenai/openbookqa
 
-(PIQA was dropped — its HF mirror is script-only and current `datasets`
-disallows dataset scripts. Add it back if/when a parquet mirror appears.)
+PIQA needs a one-time local download (its HF mirror is script-only and
+datasets>=4.0 removed `trust_remote_code`):
+  mkdir -p data/piqa && cd data/piqa &&
+  curl -sLO https://yonatanbisk.com/piqa/data/valid.jsonl &&
+  curl -sLO https://yonatanbisk.com/piqa/data/valid-labels.lst
 
 Usage:
     python eval_core.py --model_path checkpoints/<run_id>.pt
@@ -22,7 +26,8 @@ Usage:
 This file is READ-ONLY in the autoresearch loop.
 """
 
-import argparse, math, time
+import argparse, json, math, time
+from pathlib import Path
 from typing import Iterable
 
 import torch
@@ -32,6 +37,11 @@ from datasets import load_dataset
 
 from model import LoopedTransformer
 from eval_bpb import load_checkpoint
+
+# PIQA is not loadable via `datasets` (its HF mirror is script-only and `trust_remote_code` was
+# removed in datasets >= 4.0).  The raw validation files (1838 examples) are bundled in
+# `data/piqa/` — download once from https://yonatanbisk.com/piqa/data/ if missing.
+_PIQA_DIR = Path(__file__).parent / "data" / "piqa"
 
 
 # ──────────────────────────────────────────────
@@ -82,11 +92,32 @@ def _openbookqa_examples(n: int):
         gold = labels.index(ex["answerKey"]) if ex["answerKey"] in labels else 0
         yield prompt, cands, gold
 
+def _piqa_examples(n: int):
+    examples_path = _PIQA_DIR / "valid.jsonl"
+    labels_path = _PIQA_DIR / "valid-labels.lst"
+    if not examples_path.exists() or not labels_path.exists():
+        raise FileNotFoundError(
+            f"PIQA data not found at {_PIQA_DIR}. Download with:\n"
+            f"  mkdir -p {_PIQA_DIR} && cd {_PIQA_DIR} && "
+            f"curl -sLO https://yonatanbisk.com/piqa/data/valid.jsonl && "
+            f"curl -sLO https://yonatanbisk.com/piqa/data/valid-labels.lst"
+        )
+    with examples_path.open() as f_ex, labels_path.open() as f_lab:
+        for i, (ex_line, lab_line) in enumerate(zip(f_ex, f_lab)):
+            if n and i >= n:
+                break
+            ex = json.loads(ex_line)
+            gold = int(lab_line.strip())
+            prompt = "Question: " + ex["goal"] + "\nAnswer:"
+            cands = [" " + ex["sol1"], " " + ex["sol2"]]
+            yield prompt, cands, gold
+
 
 TASKS = {
     "hellaswag":      lambda n: _hellaswag_examples(n),
     "arc_easy":       lambda n: _arc_examples("ARC-Easy",      n),
     "arc_challenge":  lambda n: _arc_examples("ARC-Challenge", n),
+    "piqa":           lambda n: _piqa_examples(n),
     "sciq":           lambda n: _sciq_examples(n),
     "openbookqa":     lambda n: _openbookqa_examples(n),
 }

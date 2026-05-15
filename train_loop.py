@@ -1,16 +1,19 @@
 """
 selfloop Autoresearch — 8-GPU DDP Looped Transformer on FineWeb-Edu
 =====================================================================
-Goal: minimise val_bpb (bits-per-byte) on a held-out FineWeb-Edu shard in 15
-minutes of wall-clock training on 8 × NVIDIA RTX 6000 Ada with a ~14.5M
-looped transformer (16 iterations of a single shared block, with a learned
-timestep embedding added at each iteration — Saunshi 2502.17416 +
-Kevin671 2410.01405).
+Goal: minimise in-loop val_bpb (bits-per-byte on fixed random validation
+windows from a held-out FineWeb-Edu shard) in 15 minutes of wall-clock training
+on 8 × NVIDIA RTX 6000 Ada with a ~14.5M looped transformer (16 iterations of
+a single shared block, with a learned timestep embedding added at each
+iteration — Saunshi 2502.17416 + Kevin671 2410.01405).
 
 Distributed via torchrun (single-node, 8 GPUs). Gradients are all-reduced by
 DDP; only rank 0 logs, validates, checkpoints, and runs the post-training
 CORE eval. For grad-accum we use `model.no_sync()` on all but the last micro
 step to skip redundant all-reduces.
+
+Use eval_bpb.py separately to verify a checkpoint on the full contiguous
+validation shard before making full-shard bpb claims.
 
 This is the ONLY file the autoresearch agent modifies.
 Everything is fair game: NUM_LOOPS, optimiser, batch size, LR schedule,
@@ -206,6 +209,15 @@ def set_lr(optimizer, lr: float):
         g["lr"] = lr
 
 
+def ddp_should_stop(local_stop: bool, device: torch.device, is_ddp: bool) -> bool:
+    """Return True on all ranks if any rank reached the wall-clock budget."""
+    if not is_ddp:
+        return local_stop
+    stop_t = torch.tensor([1 if local_stop else 0], dtype=torch.int32, device=device)
+    dist.all_reduce(stop_t, op=dist.ReduceOp.MAX)
+    return bool(stop_t.item())
+
+
 # ──────────────────────────────────────────────
 # 5.  Main
 # ──────────────────────────────────────────────
@@ -300,7 +312,7 @@ def train():
 
     for step in range(1, TOTAL_STEPS + 1):
         elapsed = time.perf_counter() - t_start
-        if elapsed >= TIME_BUDGET_S:
+        if ddp_should_stop(elapsed >= TIME_BUDGET_S, device, is_ddp):
             if is_main():
                 print(f"\n  ⏰ time budget reached at step {step}")
             break

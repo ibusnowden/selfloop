@@ -1,0 +1,12 @@
+commit	val_bpb	core_score	memory_gb	status	description
+997fd75	1.358636	0.3650	5.6	keep	baseline: NUM_LOOPS=16, AdamW 6e-4, BATCH=8, ACCUM=2, cosine
+0e509bd	1.357120	0.3467	9.5	keep	BATCH=16 ACCUM=1 (same eff batch, simpler, slightly better)
+040e993	1.370127	0.3575	18.9	discard	BATCH=32 LR=6e-4 (undertrained, fewer steps & LR too low for big batch)
+1eb6c01	1.353249	0.3542	6.6	keep	exp3: torch.compile(model) — ~+5% throughput, more steps, slightly lower bpb
+fecf177	1.371323	0.3542	6.7	discard	exp4: cosine LR decay 6e-4->6e-5 over 5k steps — consistently behind flat 6e-4 at every val (model still wants high LR)
+5c34230	1.330775	0.3650	6.7	keep	exp5: LR_MAX 6e-4->1.2e-3 flat — best so far (-0.022 bpb), CORE 0.365 (6-task); val still descending steeply at budget
+f58f450	99.999999	0.3600	0.0	crash	exp6: LR_MAX=2.4e-3 — NCCL ALLREDUCE timeout in teardown barrier after training; pre-crash val tracked ~1.339 (worse than exp5 1.331), so 2.4e-3 too high regardless. CORE 0.360 (6-task) backfilled 2026-05-15 from post-hoc eval_core.py on the saved ckpt (in-loop eval never ran); PIQA 0.465 — below random — is the one task this run lost on.
+23ddbb0	1.295531	0.3608	6.7	keep	exp7: WSD cool-down (flat 1.2e-3 to step 4500, cosine to 1.2e-4 by 5500) — big win, -0.035 bpb; cool-down phase alone dropped bpb 1.339->1.296
+2ffe017	1.291231	0.3750	6.6	keep	exp8: LR_MAX 1.2e-3->1.6e-3 (w/ WSD cool-down) — small win -0.004 bpb, CORE 0.375 (6-task — peak across all runs); LR returns now diminishing
+4abed8e	99.999999	0.3733	0.0	crash	exp9: STABLE_STEPS 4500->4000 (longer cool-down) — NCCL teardown hang again (2nd time); val_bpb 1.2899 was produced, only sub-noise below exp8 anyway → longer cool-down ~neutral. CORE 0.373 (6-task) backfilled 2026-05-15 from post-hoc eval_core.py on the saved ckpt (in-loop eval never ran; nearly matches exp8's 0.375 peak).
+bc04d16	1.288701	0.3608	6.7	keep	exp10: LR_MIN 1.6e-4->1.6e-5 (deeper WSD cool-down floor) — small win -0.003 bpb over exp8; CORE 0.361 (6-task; down from exp8's 0.375 peak — val_bpb is the deciding metric); curve still descending steeply (1.3144->1.2966->1.2894 in final 3 vals)

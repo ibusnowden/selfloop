@@ -17,9 +17,14 @@ Train a **decoder-only Looped Transformer** — a single shared transformer bloc
 
 The model is ~14.5M params (vocab 32 000, d_model 384, n_head 6, num_loops 16, block_size 1024).
 
-The **primary metric is `val_bpb`** — bits-per-byte on a held-out FineWeb-Edu shard. The agent iterates to push it lower.
+The **primary metric is `val_bpb`** — in-loop bits-per-byte on a fixed set of random validation windows from the held-out FineWeb-Edu shard. The agent iterates to push it lower.
 
 `core_score` — average byte-length-normalised accuracy on HellaSwag / ARC-Easy / ARC-Challenge / SciQ / OpenBookQA — is reported at the end of every run as an informational sanity-check (does **not** drive keep/discard).
+
+For external claims, distinguish the two bpb paths:
+
+- `train_loop.py` reports **in-loop `val_bpb`** on 64 fixed random validation windows. This is the keep/discard metric in `results.tsv`.
+- `eval_bpb.py` is the **standalone full-shard verifier**. Run it on a checkpoint before claiming a full validation-shard bpb.
 
 ---
 
@@ -34,7 +39,7 @@ The repo has a few files that matter:
 - **`eval_core.py`** — standalone CORE downstream eval. Read-only.
 - **`program.md`** — instructions for the AI agent. Point your agent here and let it go.
 
-Each experiment runs for a **fixed 15-minute training budget** (+ ~1–2 min CORE eval). The metric is **`val_bpb`** (lower is better).
+Each experiment runs for a **fixed 15-minute training budget** (+ ~1–2 min CORE eval). The optimization metric is **in-loop `val_bpb`** (lower is better).
 
 ---
 
@@ -103,7 +108,7 @@ requirements.txt          — dependencies
 
 - **Single file to modify.** The agent only touches `train_loop.py`. This keeps the scope manageable and diffs reviewable.
 - **Fixed time budget.** Training always runs for exactly 15 minutes, regardless of platform. ~3–4 experiments/hour.
-- **bpb in-loop, CORE at end.** bpb is a smooth, low-variance signal that drives keep/discard. CORE is heavier but only runs once at the very end of each experiment, in a `try/except` so a CORE failure never invalidates a run.
+- **bpb in-loop, CORE at end.** In-loop `val_bpb` is a smooth, low-variance signal that drives keep/discard. CORE is heavier but only runs once at the very end of each experiment, in a `try/except` so a CORE failure never invalidates a run. Use `eval_bpb.py` separately for full-shard bpb verification.
 - **8-GPU single-node DDP.** Each experiment uses all 8 GPUs of one bigTiger RTX 6000 node via `torchrun --standalone`. Only rank 0 logs/validates/checkpoints/runs CORE. Effective batch ≈ `BATCH_SIZE × GRAD_ACCUM_STEPS × 8`.
 - **Self-contained.** No external dependencies beyond PyTorch + HF transformers/datasets + sentencepiece. One node, one editable file, one decision metric.
 
@@ -118,11 +123,10 @@ jupyter notebook analysis.ipynb
 ```
 
 Reads `results.tsv` and produces:
-- `val_bpb` trajectory over experiments (lower is better)
-- `core_score` vs `val_bpb` scatter
-- VRAM vs `val_bpb` scatter
-- Top-5 experiments bar chart (lowest bpb)
-- Delta from baseline
+- `progress.png`: a single wide in-loop `val_bpb` trajectory with kept experiments, discarded context points, and the running-best frontier
+- outcome counts and keep rate
+- kept-experiment listing with commits, memory, and descriptions
+- summary statistics: baseline, best, total improvement, and top per-experiment hits
 
 ---
 

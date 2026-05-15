@@ -5,12 +5,20 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Generated / experiment-local
-data/
+data/*
+!data/piqa/
+!data/piqa/**
 checkpoints/
 logs/
+public_logs/
+!public_logs/
+!public_logs/*.md
 results.tsv
+!results.tsv
 run.log
 smoke.log
+setup.log
 *.bin
 *.npy
 progress.png
+!progress.png

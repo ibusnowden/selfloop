@@ -37,7 +37,13 @@ For a quick single-GPU debug run: `NPROC_PER_NODE=1 SELFLOOP_REQUIRE_RTX6000=0 T
 - Install new packages or add dependencies. You can only use what's already in `requirements.txt`.
 - Modify the data pipeline (the tokenised FineWeb-Edu shard is fixed).
 
-**The goal is simple: get the lowest `val_bpb` (bits-per-byte on the held-out FineWeb-Edu shard).** Since the time budget is fixed, you don't need to worry about training time — it's always 15 minutes.
+**The goal is simple: get the lowest in-loop `val_bpb` (bits-per-byte on fixed random windows from the held-out FineWeb-Edu shard).** Since the time budget is fixed, you don't need to worry about training time — it's always 15 minutes.
+
+Evaluation contract:
+
+- `val_bpb` is the primary keep/discard metric. It is emitted by `train_loop.py` on a fixed random 64-window validation sample, lower is better, and this is what goes in `results.tsv`.
+- `core_score` is a downstream sanity-check. It averages byte-normalized multiple-choice accuracy over HellaSwag / ARC-Easy / ARC-Challenge / SciQ / OpenBookQA, higher is better, but it does not decide keep/discard.
+- `eval_bpb.py` is the standalone full-shard verifier. Do not describe a `results.tsv` value as full validation-shard bpb unless you actually reran `eval_bpb.py` on that checkpoint.
 
 `core_score` (downstream multiple-choice accuracy on HellaSwag / ARC-E / ARC-C / SciQ / OpenBookQA) is also reported at the end of every run as a sanity-check. **It is informational and does NOT drive keep/discard.** Only `val_bpb` does.
 
@@ -82,7 +88,7 @@ commit  val_bpb  core_score  memory_gb  status  description
 ```
 
 1. `git commit` hash (short, 7 chars)
-2. `val_bpb` achieved (lower is better, e.g. `1.123456`) — use `99.999999` for crashes
+2. in-loop `val_bpb` achieved (lower is better, e.g. `1.123456`) — use `99.999999` for crashes
 3. `core_score` (higher is better, e.g. `0.234567`) — use `0.000000` for crashes or when CORE eval errored
 4. peak memory in GB, round to .1f (e.g. `18.2` — divide `peak_vram_mb` by 1024) — use `0.0` for crashes
 5. status: `keep`, `discard`, or `crash`
